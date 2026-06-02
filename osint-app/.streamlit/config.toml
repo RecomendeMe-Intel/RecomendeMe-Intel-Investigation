@@ -1,0 +1,14 @@
+[server]
+port = 5000
+headless = true
+address = "0.0.0.0"
+enableCORS = false
+enableXsrfProtection = false
+
+[theme]
+base = "dark"
+primaryColor = "#00BFFF"
+backgroundColor = "#0a0a0f"
+secondaryBackgroundColor = "#111827"
+textColor = "#E2E8F0"
+font = "monospace"

@@ -1,0 +1,531 @@
+"""
+RecomendeMe Intelligence - Camada de Banco de Dados
+Gerencia conexão SQLite e todas as operações CRUD.
+Estruturado para futura migração ao PostgreSQL.
+"""
+
+import sqlite3
+import os
+from datetime import datetime, date
+from typing import Optional, List, Dict, Any
+
+DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "osint.db")
+SCHEMA_PATH = os.path.join(os.path.dirname(__file__), "schema.sql")
+
+
+def get_connection() -> sqlite3.Connection:
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    return conn
+
+
+def init_db():
+    """Inicializa o banco de dados executando o schema SQL."""
+    with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
+        schema = f.read()
+    with get_connection() as conn:
+        conn.executescript(schema)
+
+
+# =============================================
+# CASOS
+# =============================================
+
+def criar_caso(titulo: str, numero_caso: str = None, descricao: str = None,
+               status: str = "Ativo", prioridade: str = "Média",
+               tipo_investigacao: str = None, cliente: str = None,
+               responsavel: str = None, sensibilidade_lgpd: str = "Normal",
+               prazo_retencao_dias: int = 1825, observacoes: str = None,
+               tags: str = None) -> int:
+    sql = """INSERT INTO casos (titulo, numero_caso, descricao, status, prioridade,
+             tipo_investigacao, cliente, responsavel, sensibilidade_lgpd,
+             prazo_retencao_dias, observacoes, tags)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+    with get_connection() as conn:
+        cur = conn.execute(sql, (titulo, numero_caso, descricao, status, prioridade,
+                                  tipo_investigacao, cliente, responsavel,
+                                  sensibilidade_lgpd, prazo_retencao_dias,
+                                  observacoes, tags))
+        return cur.lastrowid
+
+
+def listar_casos(status: str = None) -> List[Dict]:
+    sql = "SELECT * FROM casos"
+    params = []
+    if status:
+        sql += " WHERE status = ?"
+        params.append(status)
+    sql += " ORDER BY created_at DESC"
+    with get_connection() as conn:
+        rows = conn.execute(sql, params).fetchall()
+        return [dict(r) for r in rows]
+
+
+def obter_caso(caso_id: int) -> Optional[Dict]:
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM casos WHERE id = ?", (caso_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def atualizar_caso(caso_id: int, **kwargs) -> bool:
+    kwargs["updated_at"] = datetime.now().isoformat()
+    campos = ", ".join(f"{k} = ?" for k in kwargs)
+    valores = list(kwargs.values()) + [caso_id]
+    with get_connection() as conn:
+        conn.execute(f"UPDATE casos SET {campos} WHERE id = ?", valores)
+    return True
+
+
+def excluir_caso(caso_id: int) -> bool:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM casos WHERE id = ?", (caso_id,))
+    return True
+
+
+def stats_casos() -> Dict:
+    with get_connection() as conn:
+        total = conn.execute("SELECT COUNT(*) FROM casos").fetchone()[0]
+        ativos = conn.execute("SELECT COUNT(*) FROM casos WHERE status='Ativo'").fetchone()[0]
+        por_status = conn.execute(
+            "SELECT status, COUNT(*) as qtd FROM casos GROUP BY status"
+        ).fetchall()
+        return {
+            "total": total,
+            "ativos": ativos,
+            "por_status": [dict(r) for r in por_status]
+        }
+
+
+# =============================================
+# PESSOAS
+# =============================================
+
+def criar_pessoa(caso_id: int, nome_completo: str, **kwargs) -> int:
+    kwargs["caso_id"] = caso_id
+    kwargs["nome_completo"] = nome_completo
+    campos = ", ".join(kwargs.keys())
+    placeholders = ", ".join("?" * len(kwargs))
+    sql = f"INSERT INTO pessoas ({campos}) VALUES ({placeholders})"
+    with get_connection() as conn:
+        cur = conn.execute(sql, list(kwargs.values()))
+        return cur.lastrowid
+
+
+def listar_pessoas(caso_id: int = None) -> List[Dict]:
+    if caso_id:
+        sql = "SELECT * FROM pessoas WHERE caso_id = ? ORDER BY nome_completo"
+        params = (caso_id,)
+    else:
+        sql = "SELECT * FROM pessoas ORDER BY nome_completo"
+        params = ()
+    with get_connection() as conn:
+        rows = conn.execute(sql, params).fetchall()
+        return [dict(r) for r in rows]
+
+
+def obter_pessoa(pessoa_id: int) -> Optional[Dict]:
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM pessoas WHERE id = ?", (pessoa_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def atualizar_pessoa(pessoa_id: int, **kwargs) -> bool:
+    kwargs["updated_at"] = datetime.now().isoformat()
+    campos = ", ".join(f"{k} = ?" for k in kwargs)
+    valores = list(kwargs.values()) + [pessoa_id]
+    with get_connection() as conn:
+        conn.execute(f"UPDATE pessoas SET {campos} WHERE id = ?", valores)
+    return True
+
+
+def excluir_pessoa(pessoa_id: int) -> bool:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM pessoas WHERE id = ?", (pessoa_id,))
+    return True
+
+
+def pessoas_multiplos_casos() -> List[Dict]:
+    sql = """
+        SELECT nome_completo, cpf, COUNT(DISTINCT caso_id) as qtd_casos,
+               GROUP_CONCAT(DISTINCT caso_id) as casos_ids
+        FROM pessoas
+        GROUP BY LOWER(nome_completo)
+        HAVING qtd_casos > 1
+        ORDER BY qtd_casos DESC
+    """
+    with get_connection() as conn:
+        rows = conn.execute(sql).fetchall()
+        return [dict(r) for r in rows]
+
+
+# =============================================
+# ENDEREÇOS
+# =============================================
+
+def criar_endereco(pessoa_id: int, **kwargs) -> int:
+    kwargs["pessoa_id"] = pessoa_id
+    campos = ", ".join(kwargs.keys())
+    placeholders = ", ".join("?" * len(kwargs))
+    with get_connection() as conn:
+        cur = conn.execute(
+            f"INSERT INTO enderecos ({campos}) VALUES ({placeholders})",
+            list(kwargs.values())
+        )
+        return cur.lastrowid
+
+
+def listar_enderecos(pessoa_id: int) -> List[Dict]:
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM enderecos WHERE pessoa_id = ? ORDER BY id", (pessoa_id,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def excluir_endereco(endereco_id: int) -> bool:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM enderecos WHERE id = ?", (endereco_id,))
+    return True
+
+
+# =============================================
+# CONTATOS
+# =============================================
+
+def criar_contato(pessoa_id: int, tipo: str, valor: str, **kwargs) -> int:
+    kwargs.update({"pessoa_id": pessoa_id, "tipo": tipo, "valor": valor})
+    campos = ", ".join(kwargs.keys())
+    placeholders = ", ".join("?" * len(kwargs))
+    with get_connection() as conn:
+        cur = conn.execute(
+            f"INSERT INTO contatos ({campos}) VALUES ({placeholders})",
+            list(kwargs.values())
+        )
+        return cur.lastrowid
+
+
+def listar_contatos(pessoa_id: int) -> List[Dict]:
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM contatos WHERE pessoa_id = ? ORDER BY tipo", (pessoa_id,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def excluir_contato(contato_id: int) -> bool:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM contatos WHERE id = ?", (contato_id,))
+    return True
+
+
+# =============================================
+# VEÍCULOS
+# =============================================
+
+def criar_veiculo(pessoa_id: int, **kwargs) -> int:
+    kwargs["pessoa_id"] = pessoa_id
+    campos = ", ".join(kwargs.keys())
+    placeholders = ", ".join("?" * len(kwargs))
+    with get_connection() as conn:
+        cur = conn.execute(
+            f"INSERT INTO veiculos ({campos}) VALUES ({placeholders})",
+            list(kwargs.values())
+        )
+        return cur.lastrowid
+
+
+def listar_veiculos(pessoa_id: int) -> List[Dict]:
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM veiculos WHERE pessoa_id = ? ORDER BY id", (pessoa_id,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def excluir_veiculo(veiculo_id: int) -> bool:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM veiculos WHERE id = ?", (veiculo_id,))
+    return True
+
+
+# =============================================
+# RELACIONAMENTOS
+# =============================================
+
+def criar_relacionamento(caso_id: int, pessoa_a_id: int, pessoa_b_id: int,
+                          tipo_relacao: str, **kwargs) -> int:
+    kwargs.update({
+        "caso_id": caso_id,
+        "pessoa_a_id": pessoa_a_id,
+        "pessoa_b_id": pessoa_b_id,
+        "tipo_relacao": tipo_relacao
+    })
+    campos = ", ".join(kwargs.keys())
+    placeholders = ", ".join("?" * len(kwargs))
+    with get_connection() as conn:
+        cur = conn.execute(
+            f"INSERT INTO relacionamentos ({campos}) VALUES ({placeholders})",
+            list(kwargs.values())
+        )
+        return cur.lastrowid
+
+
+def listar_relacionamentos(caso_id: int) -> List[Dict]:
+    sql = """
+        SELECT r.*, pa.nome_completo as nome_a, pb.nome_completo as nome_b
+        FROM relacionamentos r
+        JOIN pessoas pa ON r.pessoa_a_id = pa.id
+        JOIN pessoas pb ON r.pessoa_b_id = pb.id
+        WHERE r.caso_id = ?
+        ORDER BY r.id
+    """
+    with get_connection() as conn:
+        rows = conn.execute(sql, (caso_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+
+def excluir_relacionamento(rel_id: int) -> bool:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM relacionamentos WHERE id = ?", (rel_id,))
+    return True
+
+
+# =============================================
+# EVIDÊNCIAS / TIMELINE
+# =============================================
+
+def criar_evidencia(caso_id: int, titulo: str, tipo: str = "Nota", **kwargs) -> int:
+    kwargs.update({"caso_id": caso_id, "titulo": titulo, "tipo": tipo})
+    campos = ", ".join(kwargs.keys())
+    placeholders = ", ".join("?" * len(kwargs))
+    with get_connection() as conn:
+        cur = conn.execute(
+            f"INSERT INTO evidencias_registros ({campos}) VALUES ({placeholders})",
+            list(kwargs.values())
+        )
+        return cur.lastrowid
+
+
+def listar_evidencias(caso_id: int) -> List[Dict]:
+    sql = """
+        SELECT e.*, p.nome_completo as nome_pessoa
+        FROM evidencias_registros e
+        LEFT JOIN pessoas p ON e.pessoa_id = p.id
+        WHERE e.caso_id = ?
+        ORDER BY e.data_ocorrencia DESC
+    """
+    with get_connection() as conn:
+        rows = conn.execute(sql, (caso_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+
+def excluir_evidencia(ev_id: int) -> bool:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM evidencias_registros WHERE id = ?", (ev_id,))
+    return True
+
+
+# =============================================
+# FONTES OSINT
+# =============================================
+
+def criar_fonte_osint(caso_id: int, tipo_fonte: str, titulo: str, **kwargs) -> int:
+    kwargs.update({"caso_id": caso_id, "tipo_fonte": tipo_fonte, "titulo": titulo})
+    campos = ", ".join(kwargs.keys())
+    placeholders = ", ".join("?" * len(kwargs))
+    with get_connection() as conn:
+        cur = conn.execute(
+            f"INSERT INTO fontes_osint ({campos}) VALUES ({placeholders})",
+            list(kwargs.values())
+        )
+        return cur.lastrowid
+
+
+def listar_fontes_osint(caso_id: int = None, pessoa_id: int = None,
+                         busca: str = None) -> List[Dict]:
+    sql = """
+        SELECT f.*, c.titulo as titulo_caso, p.nome_completo as nome_pessoa
+        FROM fontes_osint f
+        LEFT JOIN casos c ON f.caso_id = c.id
+        LEFT JOIN pessoas p ON f.pessoa_id = p.id
+        WHERE 1=1
+    """
+    params = []
+    if caso_id:
+        sql += " AND f.caso_id = ?"
+        params.append(caso_id)
+    if pessoa_id:
+        sql += " AND f.pessoa_id = ?"
+        params.append(pessoa_id)
+    if busca:
+        sql += " AND (f.titulo LIKE ? OR f.url LIKE ? OR f.descricao_resumo LIKE ? OR f.tags LIKE ?)"
+        b = f"%{busca}%"
+        params.extend([b, b, b, b])
+    sql += " ORDER BY f.created_at DESC"
+    with get_connection() as conn:
+        rows = conn.execute(sql, params).fetchall()
+        return [dict(r) for r in rows]
+
+
+def obter_fonte_osint(fonte_id: int) -> Optional[Dict]:
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM fontes_osint WHERE id = ?", (fonte_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def atualizar_fonte_osint(fonte_id: int, **kwargs) -> bool:
+    kwargs["updated_at"] = datetime.now().isoformat()
+    campos = ", ".join(f"{k} = ?" for k in kwargs)
+    valores = list(kwargs.values()) + [fonte_id]
+    with get_connection() as conn:
+        conn.execute(f"UPDATE fontes_osint SET {campos} WHERE id = ?", valores)
+    return True
+
+
+def excluir_fonte_osint(fonte_id: int) -> bool:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM fontes_osint WHERE id = ?", (fonte_id,))
+    return True
+
+
+def fontes_osint_recentes(limite: int = 10) -> List[Dict]:
+    sql = """
+        SELECT f.*, c.titulo as titulo_caso
+        FROM fontes_osint f
+        LEFT JOIN casos c ON f.caso_id = c.id
+        ORDER BY f.created_at DESC LIMIT ?
+    """
+    with get_connection() as conn:
+        rows = conn.execute(sql, (limite,)).fetchall()
+        return [dict(r) for r in rows]
+
+
+# =============================================
+# INTELIGÊNCIA HISTÓRICA
+# =============================================
+
+def criar_inteligencia(tipo: str, titulo: str, descricao: str, **kwargs) -> int:
+    kwargs.update({"tipo": tipo, "titulo": titulo, "descricao": descricao})
+    campos = ", ".join(kwargs.keys())
+    placeholders = ", ".join("?" * len(kwargs))
+    with get_connection() as conn:
+        cur = conn.execute(
+            f"INSERT INTO inteligencia_historica ({campos}) VALUES ({placeholders})",
+            list(kwargs.values())
+        )
+        return cur.lastrowid
+
+
+def listar_inteligencia(caso_id: int = None, busca: str = None) -> List[Dict]:
+    sql = """
+        SELECT i.*, c.titulo as titulo_caso, p.nome_completo as nome_pessoa
+        FROM inteligencia_historica i
+        LEFT JOIN casos c ON i.caso_id = c.id
+        LEFT JOIN pessoas p ON i.pessoa_id = p.id
+        WHERE 1=1
+    """
+    params = []
+    if caso_id:
+        sql += " AND i.caso_id = ?"
+        params.append(caso_id)
+    if busca:
+        sql += " AND (i.titulo LIKE ? OR i.descricao LIKE ? OR i.tags LIKE ?)"
+        b = f"%{busca}%"
+        params.extend([b, b, b])
+    sql += " ORDER BY i.created_at DESC"
+    with get_connection() as conn:
+        rows = conn.execute(sql, params).fetchall()
+        return [dict(r) for r in rows]
+
+
+def excluir_inteligencia(intel_id: int) -> bool:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM inteligencia_historica WHERE id = ?", (intel_id,))
+    return True
+
+
+# =============================================
+# BUSCA FULL-TEXT GLOBAL
+# =============================================
+
+def busca_global(termo: str) -> Dict[str, List[Dict]]:
+    """Busca em todas as tabelas principais."""
+    t = f"%{termo}%"
+    resultados = {}
+    with get_connection() as conn:
+        resultados["casos"] = [dict(r) for r in conn.execute(
+            "SELECT id, titulo, status, numero_caso FROM casos WHERE titulo LIKE ? OR descricao LIKE ? OR tags LIKE ?",
+            (t, t, t)
+        ).fetchall()]
+        resultados["pessoas"] = [dict(r) for r in conn.execute(
+            """SELECT p.id, p.nome_completo, p.cpf, c.titulo as caso
+               FROM pessoas p LEFT JOIN casos c ON p.caso_id=c.id
+               WHERE p.nome_completo LIKE ? OR p.cpf LIKE ? OR p.apelidos LIKE ?
+                  OR p.profissao LIKE ? OR p.tags_inteligencia LIKE ?""",
+            (t, t, t, t, t)
+        ).fetchall()]
+        resultados["fontes_osint"] = [dict(r) for r in conn.execute(
+            """SELECT f.id, f.titulo, f.url, f.tipo_fonte, c.titulo as caso
+               FROM fontes_osint f LEFT JOIN casos c ON f.caso_id=c.id
+               WHERE f.titulo LIKE ? OR f.url LIKE ? OR f.descricao_resumo LIKE ? OR f.tags LIKE ?""",
+            (t, t, t, t)
+        ).fetchall()]
+        resultados["evidencias"] = [dict(r) for r in conn.execute(
+            """SELECT e.id, e.titulo, e.tipo, c.titulo as caso
+               FROM evidencias_registros e LEFT JOIN casos c ON e.caso_id=c.id
+               WHERE e.titulo LIKE ? OR e.descricao LIKE ? OR e.tags LIKE ?""",
+            (t, t, t)
+        ).fetchall()]
+        resultados["inteligencia"] = [dict(r) for r in conn.execute(
+            "SELECT id, titulo, tipo, tags FROM inteligencia_historica WHERE titulo LIKE ? OR descricao LIKE ? OR tags LIKE ?",
+            (t, t, t)
+        ).fetchall()]
+    return resultados
+
+
+# =============================================
+# LGPD
+# =============================================
+
+def registros_lgpd_sensiveis() -> Dict[str, List[Dict]]:
+    with get_connection() as conn:
+        casos = [dict(r) for r in conn.execute(
+            """SELECT id, titulo, sensibilidade_lgpd, prazo_retencao_dias,
+                      date(created_at, '+' || prazo_retencao_dias || ' days') as expira_em
+               FROM casos WHERE sensibilidade_lgpd IN ('Sensível','Crítico')
+               ORDER BY sensibilidade_lgpd DESC"""
+        ).fetchall()]
+        pessoas = [dict(r) for r in conn.execute(
+            """SELECT p.id, p.nome_completo, p.sensibilidade_lgpd, p.prazo_retencao_dias,
+                      c.titulo as caso,
+                      date(p.created_at, '+' || p.prazo_retencao_dias || ' days') as expira_em
+               FROM pessoas p LEFT JOIN casos c ON p.caso_id=c.id
+               WHERE p.sensibilidade_lgpd IN ('Sensível','Crítico')
+               ORDER BY p.sensibilidade_lgpd DESC"""
+        ).fetchall()]
+    return {"casos": casos, "pessoas": pessoas}
+
+
+def registros_prazo_vencido() -> Dict[str, List[Dict]]:
+    hoje = date.today().isoformat()
+    with get_connection() as conn:
+        casos = [dict(r) for r in conn.execute(
+            """SELECT id, titulo, sensibilidade_lgpd, prazo_retencao_dias,
+                      date(created_at, '+' || prazo_retencao_dias || ' days') as expira_em
+               FROM casos
+               WHERE date(created_at, '+' || prazo_retencao_dias || ' days') < ?""",
+            (hoje,)
+        ).fetchall()]
+        pessoas = [dict(r) for r in conn.execute(
+            """SELECT p.id, p.nome_completo, c.titulo as caso,
+                      date(p.created_at, '+' || p.prazo_retencao_dias || ' days') as expira_em
+               FROM pessoas p LEFT JOIN casos c ON p.caso_id=c.id
+               WHERE date(p.created_at, '+' || p.prazo_retencao_dias || ' days') < ?""",
+            (hoje,)
+        ).fetchall()]
+    return {"casos": casos, "pessoas": pessoas}
