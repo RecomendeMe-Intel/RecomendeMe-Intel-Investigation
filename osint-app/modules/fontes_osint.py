@@ -9,7 +9,7 @@ from datetime import date
 from db.database import (
     listar_casos, listar_pessoas,
     criar_fonte_osint, listar_fontes_osint,
-    obter_fonte_osint, atualizar_fonte_osint, excluir_fonte_osint
+    atualizar_fonte_osint, excluir_fonte_osint
 )
 
 TIPOS_FONTE = [
@@ -43,27 +43,44 @@ def render():
         return
 
     caso_opcoes = {f"[{c.get('numero_caso','#'+str(c['id']))}] {c['titulo']}": c["id"] for c in casos}
+
+    # Filtros principais
     col_cs, col_search = st.columns([2, 2])
     with col_cs:
         caso_sel = st.selectbox("🔍 Caso", ["Todos"] + list(caso_opcoes.keys()))
     with col_search:
-        busca = st.text_input("🔎 Busca (URL, palavra-chave, pessoa)", "")
+        busca = st.text_input("🔎 Busca (URL, palavra-chave)", "")
 
     caso_id = caso_opcoes.get(caso_sel) if caso_sel != "Todos" else None
+
+    # Filtro de pessoa (vinculada ao caso selecionado ou sem filtro)
+    col_pessoa, col_tipo, col_conf, col_flag = st.columns(4)
+    with col_pessoa:
+        if caso_id:
+            pessoas_caso = listar_pessoas(caso_id)
+            pessoa_filtro_opcoes = {"Todas as pessoas": None}
+            pessoa_filtro_opcoes.update({p["nome_completo"]: p["id"] for p in pessoas_caso})
+        else:
+            pessoa_filtro_opcoes = {"Todas as pessoas": None}
+        pessoa_filtro_sel = st.selectbox("👤 Filtrar por Pessoa", list(pessoa_filtro_opcoes.keys()))
+        pessoa_filtro_id = pessoa_filtro_opcoes[pessoa_filtro_sel]
+
+    with col_tipo:
+        filtro_tipo = st.selectbox("Tipo de Fonte", ["Todos"] + TIPOS_FONTE)
+    with col_conf:
+        filtro_conf = st.selectbox("Confiabilidade", ["Todas", "Alta", "Média", "Baixa"])
+    with col_flag:
+        filtro_flag = st.selectbox("Flags", ["Todos", "Verificado", "Relevante"])
 
     aba = st.tabs(["📋 Fontes Cadastradas", "➕ Adicionar Fonte"])
 
     # ---- ABA: LISTA ----
     with aba[0]:
-        col_f1, col_f2, col_f3 = st.columns(3)
-        with col_f1:
-            filtro_tipo = st.selectbox("Tipo de Fonte", ["Todos"] + TIPOS_FONTE)
-        with col_f2:
-            filtro_conf = st.selectbox("Confiabilidade", ["Todas", "Alta", "Média", "Baixa"])
-        with col_f3:
-            filtro_flag = st.selectbox("Flags", ["Todos", "Verificado", "Relevante"])
-
-        fontes = listar_fontes_osint(caso_id=caso_id, busca=busca or None)
+        fontes = listar_fontes_osint(
+            caso_id=caso_id,
+            pessoa_id=pessoa_filtro_id,
+            busca=busca or None
+        )
 
         if filtro_tipo != "Todos":
             fontes = [f for f in fontes if f.get("tipo_fonte") == filtro_tipo]
@@ -127,17 +144,14 @@ def _card_fonte(fonte):
                 st.caption(f"Pub: {fonte['data_publicacao']}")
             st.caption(f"Cap: {fonte.get('data_captura','—')}")
 
-        # Ações
         col_a, col_b, col_c, col_d = st.columns(4)
         with col_a:
-            novo_ver = not bool(ver)
-            if st.button(f"{'✅' if ver else '☐'} Verificado", key=f"ver_{fonte['id']}"):
-                atualizar_fonte_osint(fonte["id"], verificado=int(novo_ver))
+            if st.button(f"{'☑' if ver else '☐'} Verificado", key=f"ver_{fonte['id']}"):
+                atualizar_fonte_osint(fonte["id"], verificado=int(not bool(ver)))
                 st.rerun()
         with col_b:
-            novo_rel = not bool(rel)
             if st.button(f"{'⭐' if rel else '☆'} Relevante", key=f"rel_{fonte['id']}"):
-                atualizar_fonte_osint(fonte["id"], relevante=int(novo_rel))
+                atualizar_fonte_osint(fonte["id"], relevante=int(not bool(rel)))
                 st.rerun()
         with col_c:
             if fonte.get("print_screen") and os.path.exists(fonte["print_screen"]):
@@ -153,7 +167,6 @@ def _card_fonte(fonte):
 
 
 def _form_fonte(caso_opcoes, caso_id_pre=None):
-    casos = listar_casos()
     with st.form("form_fonte_osint"):
         st.markdown("#### Identificação")
         col1, col2 = st.columns(2)
@@ -172,8 +185,10 @@ def _form_fonte(caso_opcoes, caso_id_pre=None):
             confiabilidade = st.selectbox("Confiabilidade", ["Alta", "Média", "Baixa"], index=1)
 
         st.markdown("#### Contexto")
-        descricao = st.text_area("Descrição / Resumo", height=100,
-                                  placeholder="Resumo do conteúdo da fonte. No futuro, será preenchido automaticamente por IA.")
+        descricao = st.text_area(
+            "Descrição / Resumo", height=100,
+            placeholder="Resumo do conteúdo. No futuro será preenchido automaticamente por IA."
+        )
         tags = st.text_input("Tags (separadas por vírgula)",
                               placeholder="ex: empresa, fraude, sócio")
 
@@ -185,7 +200,9 @@ def _form_fonte(caso_opcoes, caso_id_pre=None):
         pessoa_sel = st.selectbox("Vincular a Pessoa", list(pessoa_opcoes.keys()))
 
         st.markdown("#### Upload de Print da Página")
-        print_file = st.file_uploader("Carregar Print Screen (imagem)", type=["png", "jpg", "jpeg", "webp"])
+        print_file = st.file_uploader(
+            "Carregar Print Screen (imagem)", type=["png", "jpg", "jpeg", "webp"]
+        )
 
         col_flags = st.columns(2)
         with col_flags[0]:

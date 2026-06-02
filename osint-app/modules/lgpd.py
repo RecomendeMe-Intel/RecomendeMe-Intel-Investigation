@@ -1,6 +1,6 @@
 """
 RecomendeMe Intelligence - Painel LGPD
-Controle de sensibilidade, prazo de retenção e anonimização.
+Controle de sensibilidade, prazo de retenção, anonimização individual e em lote.
 """
 
 import streamlit as st
@@ -10,6 +10,22 @@ from db.database import (
     registros_lgpd_sensiveis, registros_prazo_vencido,
     atualizar_pessoa, atualizar_caso, excluir_pessoa
 )
+
+_DADOS_ANONIMIZADOS = {
+    "nome_completo": "[ANONIMIZADO]",
+    "nome_social": None, "apelidos": None,
+    "cpf": None, "rg": None, "data_nascimento": None,
+    "email": None, "telefone": None,
+    "instagram": None, "facebook": None,
+    "twitter": None, "linkedin": None, "tiktok": None,
+    "outros_perfis": None,
+    "notas": "[DADOS ANONIMIZADOS - LGPD]",
+    "sensibilidade_lgpd": "Normal"
+}
+
+
+def _anonimizar_pessoa(pessoa_id: int):
+    atualizar_pessoa(pessoa_id, **_DADOS_ANONIMIZADOS)
 
 
 def render():
@@ -38,18 +54,16 @@ def render():
         if casos_s:
             df_cs = pd.DataFrame(casos_s)[["id", "titulo", "sensibilidade_lgpd", "prazo_retencao_dias", "expira_em"]]
             df_cs.columns = ["ID", "Título", "Sensibilidade", "Retenção (dias)", "Expira Em"]
-            st.dataframe(df_cs, use_container_width=True, hide_index=True,
-                          column_config={
-                              "Sensibilidade": st.column_config.TextColumn(),
-                              "Expira Em": st.column_config.DateColumn()
-                          })
+            st.dataframe(df_cs, use_container_width=True, hide_index=True)
         else:
             st.info("Nenhum caso marcado como Sensível ou Crítico.")
 
         st.markdown("#### Pessoas Sensíveis / Críticas")
         pessoas_s = sensiveis.get("pessoas", [])
         if pessoas_s:
-            df_ps = pd.DataFrame(pessoas_s)[["id", "nome_completo", "caso", "sensibilidade_lgpd", "prazo_retencao_dias", "expira_em"]]
+            df_ps = pd.DataFrame(pessoas_s)[
+                ["id", "nome_completo", "caso", "sensibilidade_lgpd", "prazo_retencao_dias", "expira_em"]
+            ]
             df_ps.columns = ["ID", "Nome Completo", "Caso", "Sensibilidade", "Retenção (dias)", "Expira Em"]
             st.dataframe(df_ps, use_container_width=True, hide_index=True)
             st.markdown(f"**{len(pessoas_s)} pessoa(s)** com dados sensíveis sob custódia.")
@@ -58,9 +72,8 @@ def render():
 
     # ---- PRAZOS VENCIDOS ----
     with aba[1]:
-        st.warning("⚠️ Os registros abaixo ultrapassaram o prazo de retenção definido e devem ser revisados.")
+        st.warning("⚠️ Os registros abaixo ultrapassaram o prazo de retenção e devem ser revisados.")
         vencidos = registros_prazo_vencido()
-        hoje = date.today().isoformat()
 
         casos_v = vencidos.get("casos", [])
         if casos_v:
@@ -68,10 +81,10 @@ def render():
             for c in casos_v:
                 with st.expander(f"📁 {c['titulo']} — Expirado em: {c.get('expira_em','—')}"):
                     st.markdown(f"**Sensibilidade:** {c.get('sensibilidade_lgpd','—')}")
-                    st.markdown(f"**Prazo de Retenção:** {c.get('prazo_retencao_dias','—')} dias")
+                    st.markdown(f"**Prazo:** {c.get('prazo_retencao_dias','—')} dias")
                     if st.button(f"🔄 Renovar Retenção (+365 dias)", key=f"renov_caso_{c['id']}"):
-                        novo_prazo = (c.get("prazo_retencao_dias", 1825) or 1825) + 365
-                        atualizar_caso(c["id"], prazo_retencao_dias=novo_prazo)
+                        novo = (c.get("prazo_retencao_dias", 1825) or 1825) + 365
+                        atualizar_caso(c["id"], prazo_retencao_dias=novo)
                         st.success("Prazo renovado.")
                         st.rerun()
         else:
@@ -80,31 +93,52 @@ def render():
         pessoas_v = vencidos.get("pessoas", [])
         if pessoas_v:
             st.markdown("#### Pessoas com Prazo Vencido")
+
+            # ---- AÇÃO EM LOTE ----
+            st.markdown("##### Ação em Lote")
+            col_bulk1, col_bulk2 = st.columns(2)
+            with col_bulk1:
+                if st.button(
+                    f"🔒 Anonimizar TODAS as {len(pessoas_v)} pessoas vencidas",
+                    type="primary", use_container_width=True
+                ):
+                    count = 0
+                    for p in pessoas_v:
+                        _anonimizar_pessoa(p["id"])
+                        count += 1
+                    st.success(f"✅ {count} pessoa(s) anonimizadas conforme LGPD.")
+                    st.rerun()
+            with col_bulk2:
+                if st.button(
+                    f"🔄 Renovar prazo de TODAS (+365 dias)",
+                    use_container_width=True
+                ):
+                    for p in pessoas_v:
+                        atualizar_pessoa(p["id"], prazo_retencao_dias=1825)
+                    st.success(f"✅ Prazo renovado para {len(pessoas_v)} pessoa(s).")
+                    st.rerun()
+
+            st.divider()
+
+            # ---- AÇÕES INDIVIDUAIS ----
             for p in pessoas_v:
-                with st.expander(f"👤 {p['nome_completo']} — Caso: {p.get('caso','—')} — Expirado: {p.get('expira_em','—')}"):
+                with st.expander(
+                    f"👤 {p['nome_completo']} — Caso: {p.get('caso','—')} — "
+                    f"Expirado: {p.get('expira_em','—')}"
+                ):
                     col_a, col_b, col_c = st.columns(3)
                     with col_a:
-                        if st.button(f"🔄 Renovar (+365 dias)", key=f"renov_p_{p['id']}"):
+                        if st.button("🔄 Renovar (+365 dias)", key=f"renov_p_{p['id']}"):
                             atualizar_pessoa(p["id"], prazo_retencao_dias=1825)
                             st.success("Prazo renovado.")
                             st.rerun()
                     with col_b:
-                        if st.button(f"🔒 Anonimizar", key=f"anon_p_{p['id']}"):
-                            atualizar_pessoa(
-                                p["id"],
-                                nome_completo="[ANONIMIZADO]",
-                                nome_social=None, apelidos=None,
-                                cpf=None, rg=None, data_nascimento=None,
-                                email=None, telefone=None,
-                                instagram=None, facebook=None,
-                                twitter=None, linkedin=None, tiktok=None,
-                                notas="[DADOS ANONIMIZADOS - LGPD]",
-                                sensibilidade_lgpd="Normal"
-                            )
+                        if st.button("🔒 Anonimizar", key=f"anon_p_{p['id']}"):
+                            _anonimizar_pessoa(p["id"])
                             st.success("Dados anonimizados conforme LGPD.")
                             st.rerun()
                     with col_c:
-                        if st.button(f"🗑️ Excluir Registro", key=f"del_lgpd_p_{p['id']}"):
+                        if st.button("🗑️ Excluir Registro", key=f"del_lgpd_p_{p['id']}"):
                             excluir_pessoa(p["id"])
                             st.success("Registro excluído.")
                             st.rerun()
@@ -127,17 +161,17 @@ def render():
         |-------|-----------|---------------------|
         | **Normal** | Dados públicos ou de baixo risco | Até 5 anos |
         | **Sensível** | Dados pessoais identificáveis | Até 2 anos |
-        | **Crítico** | Dados sensíveis (saúde, biometria, religião, etc.) | Até 1 ano |
+        | **Crítico** | Dados especialmente sensíveis | Até 1 ano |
 
         #### Bases Legais para Investigação Privada
         - Legítimo interesse do titular ou terceiros (art. 7º, IX)
         - Exercício regular de direitos (art. 7º, VI)
         - Proteção do crédito (art. 7º, X)
 
-        #### Ações Recomendadas ao Vencimento do Prazo
-        1. **Anonimizar:** Remove dados identificadores, mantém contexto.
-        2. **Excluir:** Remove o registro completamente.
-        3. **Renovar:** Justifique e renove o prazo com nova base legal.
+        #### Ações ao Vencimento do Prazo
+        1. **Anonimizar:** Remove dados identificadores, mantém contexto estatístico.
+        2. **Excluir:** Remove o registro completamente do sistema.
+        3. **Renovar:** Justifique e renove com nova base legal documentada.
 
         > ⚠️ Este sistema é uma ferramenta de apoio. Consulte sempre um advogado especializado em LGPD.
         """)

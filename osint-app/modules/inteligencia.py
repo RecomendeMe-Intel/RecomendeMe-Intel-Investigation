@@ -1,18 +1,64 @@
 """
 RecomendeMe Intelligence - Módulo de Inteligência Histórica
-Busca global, pessoas em múltiplos casos, tags de inteligência.
+Busca global, pessoas em múltiplos casos, nuvem de tags, análises.
 """
 
 import streamlit as st
 import pandas as pd
+import plotly.graph_objects as go
 from db.database import (
     busca_global, pessoas_multiplos_casos,
     criar_inteligencia, listar_inteligencia, excluir_inteligencia,
-    listar_casos
+    listar_casos, get_connection
 )
 
 TIPOS_INTEL = ["Análise", "Conexão", "Padrão", "Alerta", "Conclusão", "Outros"]
 NIVEL_COLOR = {"Baixo": "#64748B", "Médio": "#F59E0B", "Alto": "#EF4444"}
+
+
+def _tag_cloud_plotly(tags_count: list):
+    """Renderiza nuvem de tags usando scatter plotly com tamanho proporcional."""
+    import math, random
+
+    if not tags_count:
+        return None
+
+    labels = [t[0] for t in tags_count]
+    counts = [t[1] for t in tags_count]
+    max_c = max(counts) if counts else 1
+
+    # Posições em espiral simples
+    x_vals, y_vals, sizes, colors = [], [], [], []
+    color_pool = ["#00BFFF", "#3B82F6", "#8B5CF6", "#EC4899", "#F59E0B", "#22C55E", "#EF4444"]
+    random.seed(42)
+    for i, (label, count) in enumerate(zip(labels, counts)):
+        angle = i * 2.4
+        r = 0.3 + i * 0.15
+        x_vals.append(r * math.cos(angle) + random.uniform(-0.05, 0.05))
+        y_vals.append(r * math.sin(angle) + random.uniform(-0.05, 0.05))
+        sizes.append(12 + int(count / max_c * 28))
+        colors.append(color_pool[i % len(color_pool)])
+
+    fig = go.Figure(go.Scatter(
+        x=x_vals, y=y_vals,
+        mode="text",
+        text=labels,
+        textfont=dict(
+            size=sizes,
+            color=colors
+        ),
+        hovertext=[f"{lbl}: {cnt} ocorrência(s)" for lbl, cnt in zip(labels, counts)],
+        hoverinfo="text"
+    ))
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="#0D1117",
+        height=380,
+        margin=dict(t=10, b=10, l=10, r=10),
+        xaxis=dict(showgrid=False, zeroline=False, showticklabels=False, visible=False),
+        yaxis=dict(showgrid=False, zeroline=False, showticklabels=False, visible=False)
+    )
+    return fig
 
 
 def render():
@@ -25,7 +71,8 @@ def render():
     aba = st.tabs([
         "🔍 Busca Global",
         "👥 Pessoas em Múltiplos Casos",
-        "🏷️ Tags de Inteligência",
+        "🏷️ Nuvem de Tags",
+        "📋 Análises Registradas",
         "➕ Nova Análise"
     ])
 
@@ -41,12 +88,16 @@ def render():
             if resultados["casos"]:
                 st.markdown("##### 📁 Casos")
                 for r in resultados["casos"]:
-                    st.markdown(f"- **{r['titulo']}** · Status: {r.get('status','—')} · Nº: {r.get('numero_caso','—')}")
+                    st.markdown(
+                        f"- **{r['titulo']}** · Status: {r.get('status','—')} · Nº: {r.get('numero_caso','—')}"
+                    )
 
             if resultados["pessoas"]:
                 st.markdown("##### 👤 Pessoas")
                 for r in resultados["pessoas"]:
-                    st.markdown(f"- **{r['nome_completo']}** · CPF: {r.get('cpf','—')} · Caso: {r.get('caso','—')}")
+                    st.markdown(
+                        f"- **{r['nome_completo']}** · CPF: {r.get('cpf','—')} · Caso: {r.get('caso','—')}"
+                    )
 
             if resultados["fontes_osint"]:
                 st.markdown("##### 🌐 Fontes OSINT")
@@ -54,19 +105,27 @@ def render():
                     url = r.get("url", "")
                     titulo = r.get("titulo", "—")
                     if url:
-                        st.markdown(f"- [{titulo}]({url}) · {r.get('tipo_fonte','—')} · Caso: {r.get('caso','—')}")
+                        st.markdown(
+                            f"- [{titulo}]({url}) · {r.get('tipo_fonte','—')} · Caso: {r.get('caso','—')}"
+                        )
                     else:
-                        st.markdown(f"- **{titulo}** · {r.get('tipo_fonte','—')} · Caso: {r.get('caso','—')}")
+                        st.markdown(
+                            f"- **{titulo}** · {r.get('tipo_fonte','—')} · Caso: {r.get('caso','—')}"
+                        )
 
             if resultados["evidencias"]:
                 st.markdown("##### 📝 Evidências")
                 for r in resultados["evidencias"]:
-                    st.markdown(f"- **{r['titulo']}** [{r.get('tipo','—')}] · Caso: {r.get('caso','—')}")
+                    st.markdown(
+                        f"- **{r['titulo']}** [{r.get('tipo','—')}] · Caso: {r.get('caso','—')}"
+                    )
 
             if resultados["inteligencia"]:
                 st.markdown("##### 🧠 Registros de Inteligência")
                 for r in resultados["inteligencia"]:
-                    st.markdown(f"- **{r['titulo']}** [{r.get('tipo','—')}] · Tags: {r.get('tags','—')}")
+                    st.markdown(
+                        f"- **{r['titulo']}** [{r.get('tipo','—')}] · Tags: {r.get('tags','—')}"
+                    )
 
             if total == 0:
                 st.info("Nenhum resultado encontrado.")
@@ -83,9 +142,7 @@ def render():
             df = pd.DataFrame(multiplos)
             df.columns = ["Nome Completo", "CPF", "Qtd. Casos", "IDs dos Casos"]
             st.dataframe(
-                df,
-                use_container_width=True,
-                hide_index=True,
+                df, use_container_width=True, hide_index=True,
                 column_config={
                     "Nome Completo": st.column_config.TextColumn(width="large"),
                     "Qtd. Casos": st.column_config.NumberColumn(width="small"),
@@ -96,88 +153,104 @@ def render():
                 "Estas são as conexões de maior valor investigativo."
             )
 
-    # ---- TAGS DE INTELIGÊNCIA ----
+    # ---- NUVEM DE TAGS ----
     with aba[2]:
-        st.markdown("#### Análise de Tags de Inteligência")
-        from db.database import get_connection
+        st.markdown("#### Nuvem de Tags de Inteligência")
         with get_connection() as conn:
             rows_p = conn.execute(
-                "SELECT tags_inteligencia FROM pessoas WHERE tags_inteligencia IS NOT NULL AND tags_inteligencia != ''"
+                "SELECT tags_inteligencia FROM pessoas "
+                "WHERE tags_inteligencia IS NOT NULL AND tags_inteligencia != ''"
+            ).fetchall()
+            rows_f = conn.execute(
+                "SELECT tags FROM fontes_osint WHERE tags IS NOT NULL AND tags != ''"
+            ).fetchall()
+            rows_i = conn.execute(
+                "SELECT tags FROM inteligencia_historica WHERE tags IS NOT NULL AND tags != ''"
             ).fetchall()
 
         todas_tags = []
-        for r in rows_p:
-            for tag in (r[0] or "").split(","):
-                t = tag.strip().lower()
-                if t:
-                    todas_tags.append(t)
+        for rows in [rows_p, rows_f, rows_i]:
+            for r in rows:
+                for tag in (r[0] or "").split(","):
+                    t = tag.strip().lower()
+                    if t:
+                        todas_tags.append(t)
 
         if todas_tags:
             from collections import Counter
-            contagem = Counter(todas_tags).most_common(30)
+            contagem = Counter(todas_tags).most_common(40)
+
+            # Nuvem de tags (plotly scatter com texto proporcional)
+            fig = _tag_cloud_plotly(contagem[:30])
+            if fig:
+                st.plotly_chart(fig, use_container_width=True)
+
+            # Tabela abaixo
+            st.markdown("##### Ranking de Tags")
             df_tags = pd.DataFrame(contagem, columns=["Tag", "Ocorrências"])
-            st.dataframe(df_tags, use_container_width=True, hide_index=True)
-
-            import plotly.express as px
-            fig = px.bar(
-                df_tags.head(15),
-                x="Ocorrências", y="Tag", orientation="h",
-                color="Ocorrências",
-                color_continuous_scale=["#1E293B", "#00BFFF"],
-                title="Top 15 Tags de Inteligência"
-            )
-            fig.update_layout(
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                font_color="#E2E8F0",
-                showlegend=False,
-                height=400,
-                margin=dict(t=40, b=10)
-            )
-            fig.update_yaxes(categoryorder="total ascending")
-            st.plotly_chart(fig, use_container_width=True)
+            st.dataframe(df_tags, use_container_width=True, hide_index=True, height=250)
         else:
-            st.info("Nenhuma tag de inteligência cadastrada ainda. Adicione tags nos perfis de pessoas.")
+            st.info(
+                "Nenhuma tag de inteligência cadastrada ainda. "
+                "Adicione tags nos perfis de pessoas, fontes OSINT e análises."
+            )
 
-        st.divider()
-        st.markdown("#### Registros de Inteligência Existentes")
+    # ---- ANÁLISES REGISTRADAS ----
+    with aba[3]:
+        st.markdown("#### Registros de Inteligência")
         casos = listar_casos()
         caso_opcoes = {"Todos": None}
-        caso_opcoes.update({f"[{c.get('numero_caso','#'+str(c['id']))}] {c['titulo']}": c["id"] for c in casos})
-        caso_f = st.selectbox("Filtrar por Caso", list(caso_opcoes.keys()), key="intel_caso_filter")
-        busca_i = st.text_input("Busca", key="intel_busca")
+        caso_opcoes.update(
+            {f"[{c.get('numero_caso','#'+str(c['id']))}] {c['titulo']}": c["id"] for c in casos}
+        )
+        col_f1, col_f2 = st.columns(2)
+        with col_f1:
+            caso_f = st.selectbox("Filtrar por Caso", list(caso_opcoes.keys()), key="intel_caso_filter")
+        with col_f2:
+            busca_i = st.text_input("Busca", key="intel_busca")
+
         intel_list = listar_inteligencia(
             caso_id=caso_opcoes[caso_f],
             busca=busca_i or None
         )
+
+        if not intel_list:
+            st.info("Nenhuma análise encontrada.")
+
         for item in intel_list:
             nivel = item.get("nivel_confianca", "Médio")
             cor = NIVEL_COLOR.get(nivel, "#F59E0B")
             with st.expander(
-                f"[{item.get('tipo','—')}] {item['titulo']} — "
-                f"Confiança: {nivel}", expanded=False
+                f"[{item.get('tipo','—')}] {item['titulo']} — Confiança: {nivel}",
+                expanded=False
             ):
                 st.markdown(item.get("descricao", ""))
                 if item.get("tags"):
                     for tag in item["tags"].split(","):
                         st.markdown(f"`{tag.strip()}`", unsafe_allow_html=False)
-                col_i1, col_i2 = st.columns(2)
-                with col_i1:
-                    st.caption(f"Caso: {item.get('titulo_caso','—')} · Pessoa: {item.get('nome_pessoa','—')}")
-                with col_i2:
+                c1, c2 = st.columns(2)
+                with c1:
+                    st.caption(
+                        f"Caso: {item.get('titulo_caso','—')} · "
+                        f"Pessoa: {item.get('nome_pessoa','—')} · "
+                        f"Analista: {item.get('analista','—')}"
+                    )
+                with c2:
                     if st.button("🗑️ Excluir", key=f"del_intel_{item['id']}"):
                         excluir_inteligencia(item["id"])
                         st.rerun()
 
     # ---- NOVA ANÁLISE ----
-    with aba[3]:
+    with aba[4]:
         st.markdown("#### Registrar Nova Análise de Inteligência")
         casos = listar_casos()
         if not casos:
             st.warning("Crie um caso primeiro.")
             return
         caso_opcoes_f = {"— Sem caso específico —": None}
-        caso_opcoes_f.update({f"[{c.get('numero_caso','#'+str(c['id']))}] {c['titulo']}": c["id"] for c in casos})
+        caso_opcoes_f.update(
+            {f"[{c.get('numero_caso','#'+str(c['id']))}] {c['titulo']}": c["id"] for c in casos}
+        )
 
         with st.form("form_intel"):
             col1, col2 = st.columns(2)
@@ -190,8 +263,10 @@ def render():
                 analista = st.text_input("Analista")
                 tags_i = st.text_input("Tags (vírgula)")
 
-            descricao_i = st.text_area("Descrição / Análise *", height=150,
-                                        placeholder="Descreva o padrão, conexão ou conclusão identificada.")
+            descricao_i = st.text_area(
+                "Descrição / Análise *", height=150,
+                placeholder="Descreva o padrão, conexão ou conclusão identificada."
+            )
 
             if st.form_submit_button("💾 Salvar Análise", use_container_width=True):
                 if not titulo_i or not descricao_i:
