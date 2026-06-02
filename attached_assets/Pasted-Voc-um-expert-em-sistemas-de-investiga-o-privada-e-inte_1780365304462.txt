@@ -1,0 +1,80 @@
+Você é um expert em sistemas de investigação privada e inteligência OSINT no Brasil. Desenvolva uma aplicação completa, profissional e robusta em Python + Streamlit para rodar no Replit.
+Nome do sistema: "RecomendeMe Intelligence - Case OSINT"
+Objetivo:
+Criar um sistema poderoso de Case Management + Intelligence focado em investigações complexas, perfilamento profundo, OSINT e armazenamento inteligente a longo prazo.
+Requisitos Técnicos:
+
+Python + Streamlit
+SQLite (preparado para crescimento)
+Design dark/profissional (preto, cinza escuro, azul neon)
+Use: pandas, plotly, networkx, python-dotenv, fpdf ou weasyprint
+
+Estrutura de Banco de Dados (detalhada):
+
+casos
+pessoas (perfilamento rico)
+contatos
+enderecos
+veiculos
+evidencias_registros (timeline)
+relacionamentos (pessoa → pessoa)
+inteligencia_historica
+fontes_osint ← Nova tabela importante
+
+Tabela fontes_osint deve ter:
+
+id
+caso_id
+pessoa_id (opcional)
+tipo_fonte (Notícia, Instagram, Facebook, Twitter/X, TikTok, YouTube, Diário Oficial, Receita Federal, Processo Judicial, Outros)
+titulo
+url (link)
+data_publicacao
+data_captura
+descricao_resumo
+confiabilidade (Alta, Média, Baixa)
+tags
+print_screen (caminho do arquivo, se upload)
+
+Funcionalidades Principais (muito poderosas):
+Dashboard:
+
+Visão geral, casos ativos, pessoas recorrentes, links OSINT recentes.
+
+Gestão de Casos + Perfilamento (como antes).
+Timeline de Evidências:
+
+Incluir fontes OSINT junto com notas e uploads.
+
+Módulo de Fontes OSINT (novo e forte):
+
+Adicionar link facilmente (Notícia, Rede Social, etc.)
+Preview do link (título + resumo)
+Categorização por tipo
+Busca por URL, palavras-chave ou pessoa
+Marcar como "Verificado" ou "Relevante"
+Possibilidade de upload de print da página
+
+Inteligência Histórica:
+
+Busca global (incluindo todas as fontes OSINT)
+Pessoas que aparecem em múltiplos casos e fontes
+Tags de inteligência (ex: "golpista", "exposto na mídia", "rede social ativa")
+
+Outros recursos:
+
+Exportar caso completo em PDF (incluindo todas as fontes com links)
+Grafo simples de relacionamentos
+Busca avançada full-text
+Controle LGPD (nível de sensibilidade + prazo de retenção)
+
+Regras:
+
+O sistema deve ser intuitivo para investigadores.
+Foco em organização de grande volume de informação.
+Código limpo, modular e comentado.
+Inclua script SQL completo de criação das tabelas.
+Deixe preparado para futura integração com IA (resumo automático de links, por exemplo).
+
+Gere primeiro a estrutura de pastas, depois o script SQL completo, e em seguida o código principal (app.py + módulos importantes).
+Quero um sistema que pareça de empresa profissional de inteligência investigativa.
