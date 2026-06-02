@@ -37,16 +37,18 @@ def init_db():
 def criar_caso(titulo: str, numero_caso: str = None, descricao: str = None,
                status: str = "Ativo", prioridade: str = "Média",
                tipo_investigacao: str = None, cliente: str = None,
-               responsavel: str = None, sensibilidade_lgpd: str = "Normal",
+               responsavel: str = None, data_abertura: str = None,
+               sensibilidade_lgpd: str = "Normal",
                prazo_retencao_dias: int = 1825, observacoes: str = None,
                tags: str = None) -> int:
     sql = """INSERT INTO casos (titulo, numero_caso, descricao, status, prioridade,
-             tipo_investigacao, cliente, responsavel, sensibilidade_lgpd,
-             prazo_retencao_dias, observacoes, tags)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+             tipo_investigacao, cliente, responsavel, data_abertura,
+             sensibilidade_lgpd, prazo_retencao_dias, observacoes, tags)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
     with get_connection() as conn:
         cur = conn.execute(sql, (titulo, numero_caso, descricao, status, prioridade,
                                   tipo_investigacao, cliente, responsavel,
+                                  data_abertura,
                                   sensibilidade_lgpd, prazo_retencao_dias,
                                   observacoes, tags))
         return cur.lastrowid
