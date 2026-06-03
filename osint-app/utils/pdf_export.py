@@ -116,12 +116,11 @@ class OSINTReport(FPDF):
         self.set_font("Helvetica", "B", 8)
         self.set_text_color(*C_LABEL)
         self.cell(width_label, 5, _s(f"{label}:"), new_x="RIGHT")
-        self.set_font("Helvetica", "U", 8)
+        self.set_font("Helvetica", "", 8)
         self.set_text_color(*C_ACCENT)
         disp = display[:90] + "..." if len(display) > 90 else display
-        self.cell(0, 5, _s(disp), link=url, new_x="LMARGIN", new_y="NEXT")
+        self.cell(0, 5, _s(disp), new_x="LMARGIN", new_y="NEXT")
         self.set_text_color(*C_BODY)
-        self.set_font("Helvetica", "", 8)
 
     def separator(self):
         self.set_draw_color(*C_DIVIDER)
