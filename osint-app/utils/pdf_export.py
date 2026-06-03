@@ -56,8 +56,7 @@ C_COVER_TITLE = (0,   191, 255)
 
 class OSINTReport(FPDF):
     def __init__(self):
-        # compress=False evita FlateDecode que dispara heuristicas de antivirus
-        super().__init__(compress=False)
+        super().__init__()
         self.set_auto_page_break(auto=True, margin=18)
         # Limpar metadados para nao expor biblioteca geradora
         self.set_title("")
