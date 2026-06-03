@@ -184,7 +184,7 @@ def _exibir_pessoa(p, caso_id):
             with col_r:
                 st.markdown(f"**{r['tipo_relacao']}** ↔ {outro} [{r.get('forca','')}]")
             with col_del:
-                if st.button("🗑️", key=f"del_rel_{r['id']}"):
+                if st.button("🗑️", key=f"del_rel_{p['id']}_{r['id']}"):
                     excluir_relacionamento(r["id"])
                     st.rerun()
         pessoas_caso = listar_pessoas(caso_id)
