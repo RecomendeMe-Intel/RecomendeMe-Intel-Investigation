@@ -111,7 +111,19 @@ class OSINTReport(FPDF):
     def s(self, text: str) -> str:
         if not text:
             return ""
-        return str(text).encode("latin-1", errors="replace").decode("latin-1")
+        return (
+            str(text)
+            .replace("\u2014", "-")   # em dash
+            .replace("\u2013", "-")   # en dash
+            .replace("\u2022", "*")   # bullet
+            .replace("\u2019", "'")   # right single quote
+            .replace("\u2018", "'")   # left single quote
+            .replace("\u201c", '"')   # left double quote
+            .replace("\u201d", '"')   # right double quote
+            .replace("\u2026", "...") # ellipsis
+            .encode("latin-1", errors="replace")
+            .decode("latin-1")
+        )
 
 
 def gerar_pdf_caso(caso_id: int) -> str:
