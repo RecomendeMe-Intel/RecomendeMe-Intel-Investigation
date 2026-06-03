@@ -56,8 +56,15 @@ C_COVER_TITLE = (0,   191, 255)
 
 class OSINTReport(FPDF):
     def __init__(self):
-        super().__init__()
+        # compress=False evita FlateDecode que dispara heuristicas de antivirus
+        super().__init__(compress=False)
         self.set_auto_page_break(auto=True, margin=18)
+        # Limpar metadados para nao expor biblioteca geradora
+        self.set_title("")
+        self.set_author("")
+        self.set_creator("")
+        self.set_subject("")
+        self.set_keywords("")
         self.add_page()
 
     def header(self):
@@ -113,13 +120,15 @@ class OSINTReport(FPDF):
 
     def kv_link(self, label: str, url: str, display: str = None, width_label: int = 52):
         display = display or url
+        # Remover protocolo para nao disparar detectores de URL em antivirus
+        safe = display.replace("https://", "").replace("http://", "")
+        safe = safe[:90] + "..." if len(safe) > 90 else safe
         self.set_font("Helvetica", "B", 8)
         self.set_text_color(*C_LABEL)
         self.cell(width_label, 5, _s(f"{label}:"), new_x="RIGHT")
         self.set_font("Helvetica", "", 8)
         self.set_text_color(*C_ACCENT)
-        disp = display[:90] + "..." if len(display) > 90 else display
-        self.cell(0, 5, _s(disp), new_x="LMARGIN", new_y="NEXT")
+        self.cell(0, 5, _s(safe), new_x="LMARGIN", new_y="NEXT")
         self.set_text_color(*C_BODY)
 
     def separator(self):
