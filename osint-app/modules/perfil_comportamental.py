@@ -333,13 +333,13 @@ def render_perfil(pessoa_id: int, pessoa_nome: str):
     col_hex, col_dt, col_gauge = st.columns([2, 2, 1])
     with col_hex:
         st.markdown("##### HEXACO")
-        st.plotly_chart(_radar_hexaco(scores), use_container_width=True)
+        st.plotly_chart(_radar_hexaco(scores), use_container_width=True, key=f"radar_hex_{pessoa_id}")
     with col_dt:
         st.markdown("##### Dark Triad")
-        st.plotly_chart(_radar_dark_triad(scores), use_container_width=True)
+        st.plotly_chart(_radar_dark_triad(scores), use_container_width=True, key=f"radar_dt_{pessoa_id}")
     with col_gauge:
         st.markdown("##### Risco")
-        st.plotly_chart(_gauge_risco(risco), use_container_width=True)
+        st.plotly_chart(_gauge_risco(risco), use_container_width=True, key=f"gauge_{pessoa_id}")
 
     st.divider()
 
