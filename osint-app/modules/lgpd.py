@@ -114,7 +114,8 @@ def render():
                     use_container_width=True
                 ):
                     for p in pessoas_v:
-                        atualizar_pessoa(p["id"], prazo_retencao_dias=1825)
+                        atual = p.get("prazo_retencao_dias", 1825) or 1825
+                        atualizar_pessoa(p["id"], prazo_retencao_dias=atual + 365)
                     st.success(f"✅ Prazo renovado para {len(pessoas_v)} pessoa(s).")
                     st.rerun()
 
@@ -129,7 +130,8 @@ def render():
                     col_a, col_b, col_c = st.columns(3)
                     with col_a:
                         if st.button("🔄 Renovar (+365 dias)", key=f"renov_p_{p['id']}"):
-                            atualizar_pessoa(p["id"], prazo_retencao_dias=1825)
+                            atual = p.get("prazo_retencao_dias", 1825) or 1825
+                            atualizar_pessoa(p["id"], prazo_retencao_dias=atual + 365)
                             st.success("Prazo renovado.")
                             st.rerun()
                     with col_b:

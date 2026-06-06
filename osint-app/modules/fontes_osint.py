@@ -110,6 +110,10 @@ def _card_fonte(fonte):
     icon = TIPO_ICON.get(tipo, "🔗")
     conf = fonte.get("confiabilidade", "Média")
     conf_cor = CONF_COLOR.get(conf, "#F59E0B")
+    ver = fonte.get("verificado", 0)
+    rel = fonte.get("relevante", 0)
+    fid = fonte["id"]
+    edit_key = f"edit_fonte_{fid}"
 
     with st.container():
         col1, col2, col_flags = st.columns([1, 6, 2])
@@ -136,33 +140,108 @@ def _card_fonte(fonte):
                 for tag in fonte["tags"].split(","):
                     st.markdown(f"`{tag.strip()}`", unsafe_allow_html=False)
         with col_flags:
-            ver = fonte.get("verificado", 0)
-            rel = fonte.get("relevante", 0)
             st.markdown(f"{'✅ Verificado' if ver else '○ Não verificado'}")
             st.markdown(f"{'⭐ Relevante' if rel else '○ Não relevante'}")
             if fonte.get("data_publicacao"):
                 st.caption(f"Pub: {fonte['data_publicacao']}")
             st.caption(f"Cap: {fonte.get('data_captura','—')}")
 
-        col_a, col_b, col_c, col_d = st.columns(4)
+        col_a, col_b, col_c, col_d, col_e = st.columns(5)
         with col_a:
-            if st.button(f"{'☑' if ver else '☐'} Verificado", key=f"ver_{fonte['id']}"):
-                atualizar_fonte_osint(fonte["id"], verificado=int(not bool(ver)))
+            if st.button(f"{'☑' if ver else '☐'} Verificado", key=f"ver_{fid}"):
+                atualizar_fonte_osint(fid, verificado=int(not bool(ver)))
                 st.rerun()
         with col_b:
-            if st.button(f"{'⭐' if rel else '☆'} Relevante", key=f"rel_{fonte['id']}"):
-                atualizar_fonte_osint(fonte["id"], relevante=int(not bool(rel)))
+            if st.button(f"{'⭐' if rel else '☆'} Relevante", key=f"rel_{fid}"):
+                atualizar_fonte_osint(fid, relevante=int(not bool(rel)))
                 st.rerun()
         with col_c:
+            if st.button("✏️ Editar", key=f"btn_edit_{fid}"):
+                st.session_state[edit_key] = not st.session_state.get(edit_key, False)
+                st.rerun()
+        with col_d:
             if fonte.get("print_screen") and os.path.exists(fonte["print_screen"]):
                 with open(fonte["print_screen"], "rb") as f:
                     st.download_button("📥 Print", f.read(),
-                                        file_name=os.path.basename(fonte["print_screen"]),
-                                        key=f"dl_{fonte['id']}")
-        with col_d:
-            if st.button("🗑️ Excluir", key=f"del_f_{fonte['id']}"):
-                excluir_fonte_osint(fonte["id"])
+                                       file_name=os.path.basename(fonte["print_screen"]),
+                                       key=f"dl_{fid}")
+        with col_e:
+            if st.button("🗑️ Excluir", key=f"del_f_{fid}"):
+                excluir_fonte_osint(fid)
                 st.rerun()
+
+        # ─── FORMULÁRIO DE EDIÇÃO INLINE ───
+        if st.session_state.get(edit_key, False):
+            with st.form(f"form_edit_fonte_{fid}"):
+                st.markdown("##### ✏️ Editar Fonte OSINT")
+                c1, c2 = st.columns(2)
+                with c1:
+                    novo_tipo = st.selectbox("Tipo de Fonte", TIPOS_FONTE,
+                                             index=TIPOS_FONTE.index(tipo) if tipo in TIPOS_FONTE else 0)
+                    novo_titulo = st.text_input("Título *", value=fonte.get("titulo", ""))
+                    nova_url = st.text_input("URL / Link", value=fonte.get("url", "") or "")
+                with c2:
+                    nova_conf = st.selectbox("Confiabilidade", ["Alta", "Média", "Baixa"],
+                                             index=["Alta", "Média", "Baixa"].index(conf) if conf in ["Alta", "Média", "Baixa"] else 1)
+                    data_pub_str = fonte.get("data_publicacao", "") or ""
+                    nova_data_pub = st.text_input("Data Publicação (AAAA-MM-DD)", value=data_pub_str)
+
+                nova_descricao = st.text_area("Descrição / Resumo", value=fonte.get("descricao_resumo", "") or "", height=80)
+                novas_tags = st.text_input("Tags (separadas por vírgula)", value=fonte.get("tags", "") or "")
+
+                # Vínculo com pessoa (exibe pessoa atual mas não força mudança de caso)
+                caso_id_fonte = fonte.get("caso_id")
+                if caso_id_fonte:
+                    pessoas_fonte = listar_pessoas(caso_id_fonte)
+                    pessoa_ed_opcoes = {"— Nenhuma —": None}
+                    pessoa_ed_opcoes.update({p["nome_completo"]: p["id"] for p in pessoas_fonte})
+                    pessoa_atual_id = fonte.get("pessoa_id")
+                    opcoes_keys = list(pessoa_ed_opcoes.keys())
+                    idx_pessoa = 0
+                    if pessoa_atual_id:
+                        for k, v in pessoa_ed_opcoes.items():
+                            if v == pessoa_atual_id:
+                                idx_pessoa = opcoes_keys.index(k)
+                                break
+                    pessoa_ed_sel = st.selectbox("Vincular a Pessoa", opcoes_keys, index=idx_pessoa)
+                    nova_pessoa_id = pessoa_ed_opcoes[pessoa_ed_sel]
+                else:
+                    nova_pessoa_id = None
+
+                novo_print = st.file_uploader("Substituir Print Screen", type=["png", "jpg", "jpeg", "webp"],
+                                              key=f"up_edit_{fid}")
+                c_sub, c_cancel = st.columns(2)
+                with c_sub:
+                    if st.form_submit_button("💾 Salvar Alterações", use_container_width=True):
+                        if not novo_titulo:
+                            st.error("Título é obrigatório.")
+                        else:
+                            update_kwargs = dict(
+                                tipo_fonte=novo_tipo,
+                                titulo=novo_titulo,
+                                url=nova_url or None,
+                                confiabilidade=nova_conf,
+                                data_publicacao=nova_data_pub or None,
+                                descricao_resumo=nova_descricao or None,
+                                tags=novas_tags or None,
+                                pessoa_id=nova_pessoa_id,
+                            )
+                            if novo_print:
+                                os.makedirs(PRINTS_DIR, exist_ok=True)
+                                fname = f"{caso_id_fonte}_{novo_print.name}"
+                                ppath = os.path.join(PRINTS_DIR, fname)
+                                with open(ppath, "wb") as pf:
+                                    pf.write(novo_print.read())
+                                update_kwargs["print_screen"] = ppath
+                            atualizar_fonte_osint(fid, **update_kwargs)
+                            del st.session_state[edit_key]
+                            st.success("✅ Fonte atualizada.")
+                            st.rerun()
+                with c_cancel:
+                    if st.form_submit_button("✖ Cancelar", use_container_width=True):
+                        del st.session_state[edit_key]
+                        st.rerun()
+
     st.divider()
 
 
