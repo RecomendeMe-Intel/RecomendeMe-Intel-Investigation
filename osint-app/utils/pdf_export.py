@@ -119,15 +119,14 @@ class OSINTReport(FPDF):
 
     def kv_link(self, label: str, url: str, display: str = None, width_label: int = 52):
         display = display or url
-        # Remover protocolo para nao disparar detectores de URL em antivirus
-        safe = display.replace("https://", "").replace("http://", "")
-        safe = safe[:90] + "..." if len(safe) > 90 else safe
+        safe = display[:90] + "..." if len(display) > 90 else display
         self.set_font("Helvetica", "B", 8)
         self.set_text_color(*C_LABEL)
         self.cell(width_label, 5, _s(f"{label}:"), new_x="RIGHT")
-        self.set_font("Helvetica", "", 8)
+        self.set_font("Helvetica", "U", 8)
         self.set_text_color(*C_ACCENT)
-        self.cell(0, 5, _s(safe), new_x="LMARGIN", new_y="NEXT")
+        # link= torna a celula clicavel no PDF (FPDF2)
+        self.cell(0, 5, _s(safe), link=url, new_x="LMARGIN", new_y="NEXT")
         self.set_text_color(*C_BODY)
 
     def separator(self):

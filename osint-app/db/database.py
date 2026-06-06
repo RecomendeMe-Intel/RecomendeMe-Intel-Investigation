@@ -468,8 +468,49 @@ def busca_global(termo: str) -> Dict[str, List[Dict]]:
             """SELECT p.id, p.nome_completo, p.cpf, c.titulo as caso
                FROM pessoas p LEFT JOIN casos c ON p.caso_id=c.id
                WHERE p.nome_completo LIKE ? OR p.cpf LIKE ? OR p.apelidos LIKE ?
-                  OR p.profissao LIKE ? OR p.tags_inteligencia LIKE ?""",
+                  OR p.profissao LIKE ? OR p.empresa LIKE ? OR p.tags_inteligencia LIKE ?
+                  OR p.email LIKE ? OR p.telefone LIKE ?""",
+            (t, t, t, t, t, t, t, t)
+        ).fetchall()]
+        resultados["enderecos"] = [dict(r) for r in conn.execute(
+            """SELECT e.id, e.logradouro, e.bairro, e.cidade, e.estado, e.cep,
+                      p.nome_completo as pessoa, c.titulo as caso
+               FROM enderecos e
+               LEFT JOIN pessoas p ON e.pessoa_id=p.id
+               LEFT JOIN casos c ON p.caso_id=c.id
+               WHERE e.logradouro LIKE ? OR e.bairro LIKE ? OR e.cidade LIKE ?
+                  OR e.cep LIKE ? OR e.observacoes LIKE ?""",
             (t, t, t, t, t)
+        ).fetchall()]
+        resultados["contatos"] = [dict(r) for r in conn.execute(
+            """SELECT ct.id, ct.tipo, ct.valor,
+                      p.nome_completo as pessoa, c.titulo as caso
+               FROM contatos ct
+               LEFT JOIN pessoas p ON ct.pessoa_id=p.id
+               LEFT JOIN casos c ON p.caso_id=c.id
+               WHERE ct.valor LIKE ? OR ct.observacoes LIKE ?""",
+            (t, t)
+        ).fetchall()]
+        resultados["veiculos"] = [dict(r) for r in conn.execute(
+            """SELECT v.id, v.placa, v.marca, v.modelo, v.cor, v.ano,
+                      p.nome_completo as pessoa, c.titulo as caso
+               FROM veiculos v
+               LEFT JOIN pessoas p ON v.pessoa_id=p.id
+               LEFT JOIN casos c ON p.caso_id=c.id
+               WHERE v.placa LIKE ? OR v.marca LIKE ? OR v.modelo LIKE ?
+                  OR v.cor LIKE ? OR v.chassi LIKE ? OR v.observacoes LIKE ?""",
+            (t, t, t, t, t, t)
+        ).fetchall()]
+        resultados["relacionamentos"] = [dict(r) for r in conn.execute(
+            """SELECT r.id, r.tipo_relacao, r.forca, r.descricao,
+                      pa.nome_completo as pessoa_a, pb.nome_completo as pessoa_b,
+                      c.titulo as caso
+               FROM relacionamentos r
+               LEFT JOIN pessoas pa ON r.pessoa_a_id=pa.id
+               LEFT JOIN pessoas pb ON r.pessoa_b_id=pb.id
+               LEFT JOIN casos c ON r.caso_id=c.id
+               WHERE r.tipo_relacao LIKE ? OR r.descricao LIKE ?""",
+            (t, t)
         ).fetchall()]
         resultados["fontes_osint"] = [dict(r) for r in conn.execute(
             """SELECT f.id, f.titulo, f.url, f.tipo_fonte, c.titulo as caso

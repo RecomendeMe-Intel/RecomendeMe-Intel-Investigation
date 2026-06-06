@@ -1,0 +1,28 @@
+# ─── Banco de dados (dados operacionais sensíveis) ───
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# ─── Relatórios gerados e uploads de investigação ───
+assets/reports/
+assets/prints/
+assets/uploads/
+assets/temp/
+
+# ─── Pyc / bytecode ───
+__pycache__/
+*.py[cod]
+*.pyo
+
+# ─── Ambientes virtuais ───
+venv/
+.venv/
+env/
+
+# ─── Arquivos de sistema ───
+.DS_Store
+Thumbs.db
+
+# ─── Logs locais ───
+*.log
