@@ -209,6 +209,28 @@ CREATE INDEX IF NOT EXISTS idx_fontes_pessoa ON fontes_osint(pessoa_id);
 CREATE INDEX IF NOT EXISTS idx_inteligencia_caso ON inteligencia_historica(caso_id);
 
 -- =============================================
+-- PERFIL COMPORTAMENTAL (HEXACO + Dark Triad)
+-- =============================================
+CREATE TABLE IF NOT EXISTS perfil_comportamental (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pessoa_id INTEGER NOT NULL UNIQUE,
+    flags_h TEXT NOT NULL DEFAULT '[]',
+    flags_e TEXT NOT NULL DEFAULT '[]',
+    flags_x TEXT NOT NULL DEFAULT '[]',
+    flags_a TEXT NOT NULL DEFAULT '[]',
+    flags_c TEXT NOT NULL DEFAULT '[]',
+    flags_o TEXT NOT NULL DEFAULT '[]',
+    flags_narcisismo TEXT NOT NULL DEFAULT '[]',
+    flags_maquiavelismo TEXT NOT NULL DEFAULT '[]',
+    flags_psicopatia TEXT NOT NULL DEFAULT '[]',
+    evidencias TEXT NOT NULL DEFAULT '{}',
+    analista TEXT,
+    notas TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (pessoa_id) REFERENCES pessoas(id) ON DELETE CASCADE
+);
+
+-- =============================================
 -- FULL-TEXT SEARCH (FTS5)
 -- =============================================
 CREATE VIRTUAL TABLE IF NOT EXISTS fts_global USING fts5(

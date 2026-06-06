@@ -491,6 +491,56 @@ def busca_global(termo: str) -> Dict[str, List[Dict]]:
 
 
 # =============================================
+# PERFIL COMPORTAMENTAL (HEXACO + Dark Triad)
+# =============================================
+
+def obter_perfil_comportamental(pessoa_id: int) -> Optional[Dict]:
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM perfil_comportamental WHERE pessoa_id = ?", (pessoa_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def salvar_perfil_comportamental(
+    pessoa_id: int,
+    flags_h: list, flags_e: list, flags_x: list,
+    flags_a: list, flags_c: list, flags_o: list,
+    flags_narcisismo: list, flags_maquiavelismo: list, flags_psicopatia: list,
+    evidencias: dict, analista: str = None, notas: str = None
+):
+    import json
+    sql_insert = """
+        INSERT INTO perfil_comportamental
+            (pessoa_id, flags_h, flags_e, flags_x, flags_a, flags_c, flags_o,
+             flags_narcisismo, flags_maquiavelismo, flags_psicopatia,
+             evidencias, analista, notas, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(pessoa_id) DO UPDATE SET
+            flags_h=excluded.flags_h, flags_e=excluded.flags_e,
+            flags_x=excluded.flags_x, flags_a=excluded.flags_a,
+            flags_c=excluded.flags_c, flags_o=excluded.flags_o,
+            flags_narcisismo=excluded.flags_narcisismo,
+            flags_maquiavelismo=excluded.flags_maquiavelismo,
+            flags_psicopatia=excluded.flags_psicopatia,
+            evidencias=excluded.evidencias,
+            analista=excluded.analista, notas=excluded.notas,
+            updated_at=datetime('now')
+    """
+    with get_connection() as conn:
+        conn.execute(sql_insert, (
+            pessoa_id,
+            json.dumps(flags_h), json.dumps(flags_e),
+            json.dumps(flags_x), json.dumps(flags_a),
+            json.dumps(flags_c), json.dumps(flags_o),
+            json.dumps(flags_narcisismo), json.dumps(flags_maquiavelismo),
+            json.dumps(flags_psicopatia),
+            json.dumps(evidencias),
+            analista or None, notas or None
+        ))
+
+
+# =============================================
 # LGPD
 # =============================================
 

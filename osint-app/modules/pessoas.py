@@ -12,6 +12,7 @@ from db.database import (
     criar_veiculo, listar_veiculos, excluir_veiculo,
     criar_relacionamento, listar_relacionamentos, excluir_relacionamento
 )
+from modules.perfil_comportamental import render_perfil
 
 NIVEIS_RISCO = ["Indefinido", "Baixo", "Médio", "Alto", "Crítico"]
 
@@ -92,7 +93,7 @@ def _exibir_pessoa(p, caso_id):
             st.markdown(f"`{tag.strip()}`", unsafe_allow_html=False)
 
     # Sub-seções
-    sub = st.tabs(["📍 Endereços", "📞 Contatos", "🚗 Veículos", "🔗 Relacionamentos"])
+    sub = st.tabs(["📍 Endereços", "📞 Contatos", "🚗 Veículos", "🔗 Relacionamentos", "🧠 Perfil Comportamental"])
 
     with sub[0]:
         enderecos = listar_enderecos(p["id"])
@@ -202,6 +203,9 @@ def _exibir_pessoa(p, caso_id):
                                               tipo_rel, forca=forca_rel,
                                               descricao=descr_rel or None)
                         st.rerun()
+
+    with sub[4]:
+        render_perfil(p["id"], p["nome_completo"])
 
     st.divider()
     col_ed, col_del = st.columns(2)
