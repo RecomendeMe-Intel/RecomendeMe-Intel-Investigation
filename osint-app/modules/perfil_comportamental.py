@@ -4,6 +4,7 @@ Avaliação baseada em evidências OSINT observáveis por dimensão.
 """
 
 import json
+import pandas as _pd  # noqa: F401 — força inicialização completa antes do plotly (pandas 3.x + plotly 6.x)
 import streamlit as st
 import plotly.graph_objects as go
 from db.database import obter_perfil_comportamental, salvar_perfil_comportamental
