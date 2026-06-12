@@ -231,6 +231,37 @@ CREATE TABLE IF NOT EXISTS perfil_comportamental (
 );
 
 -- =============================================
+-- CONTATOS DO CASO (Rede de Apoio Investigativo)
+-- =============================================
+CREATE TABLE IF NOT EXISTS contatos_caso (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    caso_id INTEGER NOT NULL REFERENCES casos(id) ON DELETE CASCADE,
+    categoria TEXT NOT NULL DEFAULT 'Outros' CHECK(categoria IN (
+        'Jornalista', 'Investigador', 'Detetive', 'Policial',
+        'Procurador', 'Promotor', 'Advogado', 'Perito',
+        'Fonte Anônima', 'Informante', 'Colaborador', 'Outros'
+    )),
+    nome TEXT NOT NULL,
+    organizacao TEXT,
+    cargo TEXT,
+    telefone TEXT,
+    email TEXT,
+    whatsapp TEXT,
+    telegram TEXT,
+    nivel_confianca TEXT NOT NULL DEFAULT 'Médio' CHECK(nivel_confianca IN ('Alto', 'Médio', 'Baixo', 'Desconhecido')),
+    disponibilidade TEXT NOT NULL DEFAULT 'Disponível' CHECK(disponibilidade IN ('Disponível', 'Contatar com Cautela', 'Indisponível')),
+    forma_contato_pref TEXT,
+    ultima_ativacao TEXT,
+    notas TEXT,
+    tags TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_contatos_caso_caso ON contatos_caso(caso_id);
+CREATE INDEX IF NOT EXISTS idx_contatos_caso_cat ON contatos_caso(categoria);
+
+-- =============================================
 -- FULL-TEXT SEARCH (FTS5)
 -- =============================================
 CREATE VIRTUAL TABLE IF NOT EXISTS fts_global USING fts5(

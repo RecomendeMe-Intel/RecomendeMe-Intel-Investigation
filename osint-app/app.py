@@ -79,6 +79,7 @@ MENU = {
     "⏱️  Timeline": "timeline",
     "🧠  Inteligência": "inteligencia",
     "🕸️  Grafo": "grafo",
+    "📇  Contatos": "contatos_caso",
     "⚖️  LGPD": "lgpd",
     "📄  Exportar PDF": "exportar",
 }
@@ -138,6 +139,10 @@ elif pagina == "inteligencia":
 
 elif pagina == "grafo":
     from modules.grafo import render
+    render()
+
+elif pagina == "contatos_caso":
+    from modules.contatos_caso import render
     render()
 
 elif pagina == "lgpd":

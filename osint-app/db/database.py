@@ -604,6 +604,70 @@ def registros_lgpd_sensiveis() -> Dict[str, List[Dict]]:
     return {"casos": casos, "pessoas": pessoas}
 
 
+# =============================================
+# CONTATOS DO CASO
+# =============================================
+
+def criar_contato_caso(caso_id: int, categoria: str, nome: str,
+                       organizacao: str = None, cargo: str = None,
+                       telefone: str = None, email: str = None,
+                       whatsapp: str = None, telegram: str = None,
+                       nivel_confianca: str = "Médio",
+                       disponibilidade: str = "Disponível",
+                       forma_contato_pref: str = None,
+                       ultima_ativacao: str = None,
+                       notas: str = None, tags: str = None) -> int:
+    sql = """INSERT INTO contatos_caso
+             (caso_id, categoria, nome, organizacao, cargo, telefone, email,
+              whatsapp, telegram, nivel_confianca, disponibilidade,
+              forma_contato_pref, ultima_ativacao, notas, tags)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"""
+    with get_connection() as conn:
+        cur = conn.execute(sql, (caso_id, categoria, nome, organizacao, cargo,
+                                  telefone, email, whatsapp, telegram,
+                                  nivel_confianca, disponibilidade,
+                                  forma_contato_pref, ultima_ativacao,
+                                  notas, tags))
+        return cur.lastrowid
+
+
+def listar_contatos_caso(caso_id: int = None, categoria: str = None,
+                          nivel_confianca: str = None,
+                          disponibilidade: str = None,
+                          busca: str = None) -> List[Dict]:
+    sql = "SELECT * FROM contatos_caso WHERE 1=1"
+    params: list = []
+    if caso_id:
+        sql += " AND caso_id=?"; params.append(caso_id)
+    if categoria and categoria != "Todas":
+        sql += " AND categoria=?"; params.append(categoria)
+    if nivel_confianca and nivel_confianca != "Todos":
+        sql += " AND nivel_confianca=?"; params.append(nivel_confianca)
+    if disponibilidade and disponibilidade != "Todas":
+        sql += " AND disponibilidade=?"; params.append(disponibilidade)
+    if busca:
+        sql += " AND (nome LIKE ? OR organizacao LIKE ? OR notas LIKE ? OR tags LIKE ?)"
+        b = f"%{busca}%"
+        params += [b, b, b, b]
+    sql += " ORDER BY categoria, nome"
+    with get_connection() as conn:
+        return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+
+def atualizar_contato_caso(contato_id: int, **kwargs) -> None:
+    now = datetime.now().isoformat()
+    kwargs["updated_at"] = now
+    sets = ", ".join(f"{k}=?" for k in kwargs)
+    vals = list(kwargs.values()) + [contato_id]
+    with get_connection() as conn:
+        conn.execute(f"UPDATE contatos_caso SET {sets} WHERE id=?", vals)
+
+
+def excluir_contato_caso(contato_id: int) -> None:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM contatos_caso WHERE id=?", (contato_id,))
+
+
 def registros_prazo_vencido() -> Dict[str, List[Dict]]:
     hoje = date.today().isoformat()
     with get_connection() as conn:
