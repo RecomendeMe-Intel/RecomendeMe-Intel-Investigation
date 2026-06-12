@@ -679,7 +679,8 @@ def registros_prazo_vencido() -> Dict[str, List[Dict]]:
             (hoje,)
         ).fetchall()]
         pessoas = [dict(r) for r in conn.execute(
-            """SELECT p.id, p.nome_completo, c.titulo as caso,
+            """SELECT p.id, p.nome_completo, p.prazo_retencao_dias,
+                      c.titulo as caso,
                       date(p.created_at, '+' || p.prazo_retencao_dias || ' days') as expira_em
                FROM pessoas p LEFT JOIN casos c ON p.caso_id=c.id
                WHERE date(p.created_at, '+' || p.prazo_retencao_dias || ' days') < ?""",
