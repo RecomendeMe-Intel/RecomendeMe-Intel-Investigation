@@ -6,26 +6,22 @@ Controle de sensibilidade, prazo de retenção, anonimização individual e em l
 import streamlit as st
 import pandas as pd
 from datetime import date
+from typing import Dict
 from db.database import (
     registros_lgpd_sensiveis, registros_prazo_vencido,
-    atualizar_pessoa, atualizar_caso, excluir_pessoa
+    atualizar_pessoa, atualizar_caso, excluir_pessoa,
+    anonimizar_pessoa_completo,
 )
 
-_DADOS_ANONIMIZADOS = {
-    "nome_completo": "[ANONIMIZADO]",
-    "nome_social": None, "apelidos": None,
-    "cpf": None, "rg": None, "data_nascimento": None,
-    "email": None, "telefone": None,
-    "instagram": None, "facebook": None,
-    "twitter": None, "linkedin": None, "tiktok": None,
-    "outros_perfis": None,
-    "notas": "[DADOS ANONIMIZADOS - LGPD]",
-    "sensibilidade_lgpd": "Normal"
-}
+
+def _anonimizar_pessoa(pessoa_id: int) -> Dict[str, int]:
+    """Anonimização completa em todas as tabelas relacionadas."""
+    return anonimizar_pessoa_completo(pessoa_id)
 
 
-def _anonimizar_pessoa(pessoa_id: int):
-    atualizar_pessoa(pessoa_id, **_DADOS_ANONIMIZADOS)
+def _resumo_anonimizacao(afetados: Dict[str, int]) -> str:
+    partes = [f"{v} {k}" for k, v in afetados.items() if v > 0]
+    return ", ".join(partes) if partes else "nenhum registro adicional"
 
 
 def render():
@@ -102,11 +98,15 @@ def render():
                     f"🔒 Anonimizar TODAS as {len(pessoas_v)} pessoas vencidas",
                     type="primary", use_container_width=True
                 ):
-                    count = 0
+                    total_por_tabela: Dict[str, int] = {}
                     for p in pessoas_v:
-                        _anonimizar_pessoa(p["id"])
-                        count += 1
-                    st.success(f"✅ {count} pessoa(s) anonimizadas conforme LGPD.")
+                        af = _anonimizar_pessoa(p["id"])
+                        for k, v in af.items():
+                            total_por_tabela[k] = total_por_tabela.get(k, 0) + v
+                    st.success(
+                        f"✅ {len(pessoas_v)} pessoa(s) anonimizadas. "
+                        f"Registros apagados: {_resumo_anonimizacao(total_por_tabela)}"
+                    )
                     st.rerun()
             with col_bulk2:
                 if st.button(
@@ -136,8 +136,11 @@ def render():
                             st.rerun()
                     with col_b:
                         if st.button("🔒 Anonimizar", key=f"anon_p_{p['id']}"):
-                            _anonimizar_pessoa(p["id"])
-                            st.success("Dados anonimizados conforme LGPD.")
+                            af = _anonimizar_pessoa(p["id"])
+                            st.success(
+                                f"✅ Anonimizado. "
+                                f"Tabelas afetadas: {_resumo_anonimizacao(af)}"
+                            )
                             st.rerun()
                     with col_c:
                         if st.button("🗑️ Excluir Registro", key=f"del_lgpd_p_{p['id']}"):

@@ -149,6 +149,85 @@ def excluir_pessoa(pessoa_id: int) -> bool:
     return True
 
 
+def anonimizar_pessoa_completo(pessoa_id: int) -> Dict[str, int]:
+    """
+    Anonimização LGPD completa e atômica:
+    - Pessoas: substitui campos identificadores por [ANONIMIZADO]
+    - Enderecos: apaga logradouro, numero, complemento, bairro, cep
+    - Contatos: substitui valor por [ANONIMIZADO]
+    - Veiculos: apaga placa, chassi, renavam
+    - Evidencias: apaga descricao e arquivo vinculados à pessoa
+    - Fontes OSINT: desvincula pessoa_id e apaga resumo identificador
+    Retorna dict com contagem de registros afetados por tabela.
+    """
+    now = datetime.now().isoformat()
+    afetados: Dict[str, int] = {}
+
+    with get_connection() as conn:
+        # 1. Tabela pessoas
+        conn.execute(
+            """UPDATE pessoas SET
+               nome_completo=?, nome_social=NULL, apelidos=NULL,
+               cpf=NULL, rg=NULL, data_nascimento=NULL,
+               email=NULL, telefone=NULL,
+               instagram=NULL, facebook=NULL, twitter=NULL,
+               linkedin=NULL, tiktok=NULL, outros_perfis=NULL,
+               foto_path=NULL, notas=?, sensibilidade_lgpd='Normal',
+               updated_at=?
+               WHERE id=?""",
+            ("[ANONIMIZADO]", "[DADOS ANONIMIZADOS - LGPD]", now, pessoa_id)
+        )
+        afetados["pessoas"] = conn.execute(
+            "SELECT changes()"
+        ).fetchone()[0]
+
+        # 2. Enderecos
+        cur = conn.execute(
+            """UPDATE enderecos SET
+               logradouro=NULL, numero=NULL, complemento=NULL,
+               bairro=NULL, cep=NULL, observacoes=NULL
+               WHERE pessoa_id=?""",
+            (pessoa_id,)
+        )
+        afetados["enderecos"] = cur.rowcount
+
+        # 3. Contatos
+        cur = conn.execute(
+            "UPDATE contatos SET valor='[ANONIMIZADO]', observacoes=NULL WHERE pessoa_id=?",
+            (pessoa_id,)
+        )
+        afetados["contatos"] = cur.rowcount
+
+        # 4. Veiculos
+        cur = conn.execute(
+            """UPDATE veiculos SET
+               placa=NULL, chassi=NULL, renavam=NULL, observacoes=NULL
+               WHERE pessoa_id=?""",
+            (pessoa_id,)
+        )
+        afetados["veiculos"] = cur.rowcount
+
+        # 5. Evidencias / Timeline — apaga descricao e arquivo
+        cur = conn.execute(
+            """UPDATE evidencias_registros SET
+               descricao='[ANONIMIZADO]', arquivo_path=NULL
+               WHERE pessoa_id=?""",
+            (pessoa_id,)
+        )
+        afetados["evidencias"] = cur.rowcount
+
+        # 6. Fontes OSINT — desvincula e limpa resumo identificador
+        cur = conn.execute(
+            """UPDATE fontes_osint SET
+               pessoa_id=NULL, descricao_resumo='[ANONIMIZADO]'
+               WHERE pessoa_id=?""",
+            (pessoa_id,)
+        )
+        afetados["fontes_osint"] = cur.rowcount
+
+    return afetados
+
+
 def pessoas_multiplos_casos() -> List[Dict]:
     sql = """
         SELECT nome_completo, cpf, COUNT(DISTINCT caso_id) as qtd_casos,
