@@ -1,0 +1,18 @@
+[server]
+port = 5000
+headless = true
+address = "0.0.0.0"
+# Replit reverse-proxy requirement: both must be false so the proxied
+# WebSocket origin (*.replit.dev) is not rejected. Replit's own proxy
+# layer enforces the security boundary; in-process Streamlit CORS/XSRF
+# checks are incompatible with the platform's routing architecture.
+enableCORS = false
+enableXsrfProtection = false
+
+[theme]
+base = "dark"
+primaryColor = "#00BFFF"
+backgroundColor = "#0a0a0f"
+secondaryBackgroundColor = "#111827"
+textColor = "#E2E8F0"
+font = "monospace"
