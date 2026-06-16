@@ -14,7 +14,6 @@ O **RecomendeMe Intelligence** é uma aplicação web que roda 100% localmente n
 Seus dados **nunca saem da sua máquina** — sem nuvem, sem servidor externo.
 ---
 
-![RecomendeMe Inteligence](https://i.ibb.co/Zz83Hyp1/Chat-GPT-Image-16-de-jun-de-2026-19-12-32.png)
 
 ## 🧩 Módulos
 | Módulo | Descrição |
