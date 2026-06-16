@@ -1,15 +1,18 @@
 # ⚡ RecomendeMe Intelligence — Case OSINT
 > Plataforma profissional de gestão de casos investigativos com inteligência de fontes abertas (OSINT).  
-> Desenvolvida para detetives particulares, investigadores corporativos e analistas de inteligência no Brasil.
+> Desenvolvida para detetives particulares, investigadores corporativos e analistas de inteligência no Brasil
+![RecomendeMe Inteligence](https://i.ibb.co/Zz83Hyp1/Chat-GPT-Image-16-de-jun-de-2026-19-12-32.png)
+
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Python](https://img.shields.io/badge/Python-3.11+-green.svg)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.x-red.svg)
 ![SQLite](https://img.shields.io/badge/Database-SQLite-lightgrey.svg)
 ---
-## 🔍 O que é
+### 🔍 O que é
 O **RecomendeMe Intelligence** é uma aplicação web que roda 100% localmente na sua máquina. Ela centraliza toda a gestão de casos investigativos: pessoas investigadas, relacionamentos, fontes OSINT, timeline de evidências, análise comportamental e exportação de relatórios em PDF.
 Seus dados **nunca saem da sua máquina** — sem nuvem, sem servidor externo.
 ---
+
 ## 🧩 Módulos
 | Módulo | Descrição |
 |--------|-----------|
